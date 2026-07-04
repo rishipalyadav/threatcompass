@@ -61,8 +61,8 @@ from engine.clarifier import (
 )
 from engine.runner import run
 from narrative.generator import enrich_report_with_narratives
-from report.pdf_builder import generate_pdf
-from report.markdown_builder import generate_markdown
+from report.pdf_builder import generate_pdf, generate_summary_pdf
+from report.markdown_builder import generate_markdown, generate_summary_markdown
 
 
 
@@ -128,7 +128,7 @@ def reset():
 
 def set_error(msg: str):
     # Log the actual error to console for debugging
-    print(f"[ThreatLens ERROR] {msg}")
+    print(f"[ThreatCompass ERROR] {msg}")
     st.session_state.error = (
         "The AI model couldn't generate a proper response this time. "
         "This sometimes happens with GenAI outputs. Please try again."
@@ -185,6 +185,8 @@ if not st.session_state.no_ai_detected:
 # ════════════════════════════════════════════════════════════════════════════
 # NO AI COMPONENTS DETECTED — confirmation gate
 # ════════════════════════════════════════════════════════════════════════════
+
+
 if st.session_state.no_ai_detected:
     st.warning(
         "### ⚠️ No AI Components Detected\n\n"
@@ -351,35 +353,43 @@ elif st.session_state.step == 3 and st.session_state.report:
     report = st.session_state.report
     s = report.system
 
-    # ── PDF Export ────────────────────────────────────────────────────────
-    col_head, col_pdf, col_md = st.columns([3, 1, 1])
-    with col_pdf:
+    # ── Download buttons ──────────────────────────────────────────────────
+    st.markdown("**Export Report**")
+    col_pdf_type, col_pdf_btn, col_spacer, col_md_type, col_md_btn = st.columns([1.5, 1, 0.3, 1.5, 1])
+    with col_pdf_type:
+        pdf_type = st.selectbox("PDF type", ["Summary", "Detailed"],
+                                key="pdf_type", label_visibility="collapsed")
+    with col_pdf_btn:
         try:
-            pdf_bytes = generate_pdf(report)
-            st.download_button(
-                label="⬇ PDF",
-                data=pdf_bytes,
-                file_name=f"threatlens_{s.project_name.replace(' ', '_').lower()}.pdf",
-                mime="application/pdf",
-                type="primary",
-                use_container_width=True,
-            )
-        except Exception as e:
-            st.warning("PDF export unavailable")
-    with col_md:
+            if pdf_type == "Summary":
+                pdf_bytes = generate_summary_pdf(report)
+                fname = f"ThreatCompass_summary_{s.project_name.replace(' ', '_').lower()}.pdf"
+            else:
+                pdf_bytes = generate_pdf(report)
+                fname = f"ThreatCompass_full_{s.project_name.replace(' ', '_').lower()}.pdf"
+            st.download_button("⬇ PDF", data=pdf_bytes, file_name=fname,
+                               mime="application/pdf", use_container_width=True)
+        except Exception:
+            st.warning("Unavailable")
+    with col_md_type:
+        md_type = st.selectbox("MD type", ["Summary", "Detailed"],
+                               key="md_type", label_visibility="collapsed")
+    with col_md_btn:
         try:
-            md_text = generate_markdown(report)
-            st.download_button(
-                label="⬇ Markdown",
-                data=md_text,
-                file_name=f"threatlens_{s.project_name.replace(' ', '_').lower()}.md",
-                mime="text/markdown",
-                use_container_width=True,
-            )
-        except Exception as e:
-            st.warning("Markdown export unavailable")
+            if md_type == "Summary":
+                md_text = generate_summary_markdown(report)
+                fname = f"ThreatCompass_summary_{s.project_name.replace(' ', '_').lower()}.md"
+            else:
+                md_text = generate_markdown(report)
+                fname = f"ThreatCompass_full_{s.project_name.replace(' ', '_').lower()}.md"
+            st.download_button("⬇ Markdown", data=md_text, file_name=fname,
+                               mime="text/markdown", use_container_width=True)
+        except Exception:
+            st.warning("Unavailable")
 
-    # ── Assumptions banner ────────────────────────────────────────────────
+    st.divider()
+
+    # ── Assumptions banner — always visible ───────────────────────────────
     if s.assumptions:
         with st.expander(
             f"⚠️ {len(s.assumptions)} assumption(s) made — review these",
@@ -392,7 +402,7 @@ elif st.session_state.step == 3 and st.session_state.report:
             for a in s.assumptions:
                 st.markdown(f"- _{a}_")
 
-    # ── Risk banner ───────────────────────────────────────────────────────
+    # ── Risk banner — always visible ──────────────────────────────────────
     risk_color = SEVERITY_COLOR.get(report.risk_rating, "#888")
     risk_bg = SEVERITY_BG.get(report.risk_rating, "#111")
     st.markdown(f"""
@@ -408,31 +418,7 @@ elif st.session_state.step == 3 and st.session_state.report:
     </div>
     """, unsafe_allow_html=True)
 
-    # User type context callout
-    operator_threats = ["LLM03", "LLM04", "LLM05", "LLM10"]  # threats where operator control is partial
-    full_control = [t for t in report.threats if t.threat_id not in operator_threats]
-    partial_control = [t for t in report.threats if t.threat_id in operator_threats]
-
-    if s.user_type == "model_operator" and report.threats:
-        st.info(
-            f"**As a model operator**, {len(full_control)} of {len(report.threats)} threats "
-            f"are fully within your control to fix directly. "
-            f"{len(partial_control)} require monitoring your AI provider rather than "
-            f"direct remediation — see individual threat safeguards for specifics."
-        )
-    elif s.user_type == "model_builder" and report.threats:
-        st.info(
-            f"**As a model builder**, you have direct control over all {len(report.threats)} "
-            f"threats identified — including model-level controls like training data integrity."
-        )
-    elif s.user_type == "hybrid" and report.threats:
-        st.info(
-            f"**As a hybrid operator/builder**, you have full control over your fine-tuning "
-            f"pipeline plus application-level controls. {len(partial_control)} threats "
-            f"also require monitoring your base model provider."
-        )
-
-    # ── Metrics ───────────────────────────────────────────────────────────
+    # ── Metrics — always visible ──────────────────────────────────────────
     m1, m2, m3, m4, m5 = st.columns(5)
     m1.metric("Threats Found", report.total_threats)
     m2.metric("🔴 Critical", report.critical_count)
@@ -440,9 +426,28 @@ elif st.session_state.step == 3 and st.session_state.report:
     m4.metric("🟡 Medium", report.medium_count)
     m5.metric("🟢 Low", report.low_count)
 
-    st.divider()
+    # ── User type callout — always visible ────────────────────────────────
+    operator_threats = ["LLM03", "LLM04", "LLM05", "LLM10"]
+    full_control = [t for t in report.threats if t.threat_id not in operator_threats]
+    partial_control = [t for t in report.threats if t.threat_id in operator_threats]
+    if s.user_type == "model_operator" and report.threats:
+        st.info(
+            f"**As a model operator**, {len(full_control)} of {len(report.threats)} threats "
+            f"are fully within your control. {len(partial_control)} require monitoring "
+            f"your AI provider rather than direct remediation."
+        )
+    elif s.user_type == "model_builder" and report.threats:
+        st.info(
+            f"**As a model builder**, you have direct control over all "
+            f"{len(report.threats)} threats identified."
+        )
+    elif s.user_type == "hybrid" and report.threats:
+        st.info(
+            f"**As a hybrid operator/builder**, {len(partial_control)} threats "
+            f"also require monitoring your base model provider."
+        )
 
-    # ── System profile ────────────────────────────────────────────────────
+    # ── System profile — always visible ───────────────────────────────────
     with st.expander("📋 System Profile", expanded=False):
         c1, c2, c3 = st.columns(3)
         with c1:
@@ -470,148 +475,217 @@ elif st.session_state.step == 3 and st.session_state.report:
             st.write(f"Human-in-loop: `{s.human_in_the_loop}`")
             st.write(f"Confirmation required: `{s.human_confirmation_required}`")
 
-    # ── Threat cards ──────────────────────────────────────────────────────
-    st.markdown("### 🚨 Identified Threats")
-
-    for threat in report.threats:
-        color = SEVERITY_COLOR.get(threat.severity, "#888")
-        with st.expander(
-            f"[{threat.severity}]  {threat.threat_id}: {threat.threat_name}",
-            expanded=threat.severity in ("CRITICAL", "HIGH"),
-        ):
-            st.markdown(
-                f'<span style="background:{color}22; color:{color}; '
-                f'padding:3px 10px; border-radius:4px; font-weight:bold; font-size:0.85em;">'
-                f'{threat.severity}</span> &nbsp; '
-                f'<a href="{threat.owasp_reference}" target="_blank" '
-                f'style="color:#888; font-size:0.82em;">OWASP Reference ↗</a>',
-                unsafe_allow_html=True,
-            )
-            with st.expander("✏️ Override severity", expanded=False):
-                col_sev, col_reason, col_btn = st.columns([1.2, 2.5, 1])
-                with col_sev:
-                    override = st.selectbox(
-                        "New severity",
-                        options=["CRITICAL", "HIGH", "MEDIUM", "LOW"],
-                        index=["CRITICAL", "HIGH", "MEDIUM", "LOW"].index(threat.severity),
-                        key=f"override_{threat.threat_id}",
-                        label_visibility="collapsed",
-                    )
-                with col_reason:
-                    reason = st.text_input(
-                        "Reason (required)",
-                        key=f"override_reason_{threat.threat_id}",
-                        placeholder="Why are you changing this severity? (required)",
-                        label_visibility="collapsed",
-                    )
-                with col_btn:
-                    update_clicked = st.button(
-                        "Update", key=f"update_btn_{threat.threat_id}",
-                        use_container_width=True,
-                    )
-
-                if update_clicked:
-                    if not reason.strip():
-                        st.error("A reason is required before updating severity.")
-                    else:
-                        # Persist the override into the report stored in session state
-                        for t in st.session_state.report.threats:
-                            if t.threat_id == threat.threat_id:
-                                t.severity = override
-                                t.severity_override_reason = reason.strip()
-
-                        # Recalculate aggregate counts since a severity changed
-                        threats = st.session_state.report.threats
-                        st.session_state.report.critical_count = sum(1 for t in threats if t.severity == "CRITICAL")
-                        st.session_state.report.high_count = sum(1 for t in threats if t.severity == "HIGH")
-                        st.session_state.report.medium_count = sum(1 for t in threats if t.severity == "MEDIUM")
-                        st.session_state.report.low_count = sum(1 for t in threats if t.severity == "LOW")
-
-                        st.success(f"Severity updated to {override}")
-                        st.rerun()
-
-                if getattr(threat, "severity_override_reason", None):
-                    st.caption(f"📝 Override reason: {threat.severity_override_reason}")
-            st.markdown("")
-            with st.expander("🔍 Why this threat fired", expanded=False):
-                st.caption(
-                    f"{threat.signals_detected} of {threat.signals_total} signals detected "
-                    f"in your system architecture:"
-                )
-                for e in threat.evidence:
-                    st.markdown(f"- {e}")
-
-            if threat.narrative:
-                sections = _parse_narrative_sections(threat.narrative)
-                section_map = [
-                    ("Threat Narrative",        "📖 Threat Narrative"),
-                    ("How It Can Be Exploited", "⚔️ How It Can Be Exploited"),
-                    ("Safeguards",              "🛡️ Safeguards"),
-                    ("Dev Team Checklist",      "✅ Dev Team Checklist"),
-                ]
-                for key, label in section_map:
-                    content = sections.get(key, "").strip()
-                    if not content:
-                        continue
-                    st.markdown(f"#### {label}")
-                    if key == "Dev Team Checklist":
-                        for line in content.split("\n"):
-                            item = line.strip().lstrip("-*•[ ]").strip()
-                            if item:
-                                st.checkbox(
-                                    item, value=False,
-                                    key=f"{threat.threat_id}_{item[:40]}"
-                                )
-                    else:
-                        st.markdown(content)
-            else:
-                st.markdown("**Evidence:**")
-                for e in threat.evidence:
-                    st.markdown(f"- {e}")
-                st.markdown("**Mitigations:**")
-                for m in threat.mitigations:
-                    st.markdown(f"- {m}")
-
-    # ── Not applicable ────────────────────────────────────────────────────
-    if report.not_applicable:
-        with st.expander(
-            f"✅ {len(report.not_applicable)} threats not applicable to this system"
-        ):
-            for t in report.not_applicable:
-                st.markdown(f"- **{t.threat_id}** — {t.threat_name}")
-
-    # ── GRC Checklist ─────────────────────────────────────────────────────
     st.divider()
-    st.markdown("### 📋 GRC & Governance Checklist")
-    st.markdown("Actions for your security and compliance team:")
 
-    grc_items = [
-        "Document AI system in the risk register with this threat model as evidence",
-        "Add LLM provider to Third-Party Risk Management register",
-        "Define and approve an AI Acceptable Use Policy",
-        "Establish audit logging requirements for all AI-driven actions",
-        "Schedule threat model review when architecture changes significantly",
-        "Define escalation path for AI-related security incidents",
-    ]
-    if s.is_bfsi:
-        grc_items += [
-            "Review against RBI guidelines on AI in financial services",
-            "Verify LLM provider data residency meets RBI outsourcing requirements",
-            "Confirm incident response runbook covers AI-specific failure modes",
+    # ════════════════════════════════════════════════════════════════════
+    # TABS
+    # ════════════════════════════════════════════════════════════════════
+    tab_summary, tab_detailed = st.tabs(["📋 Summary", "📄 Detailed Report"])
+
+    # ── SUMMARY TAB ───────────────────────────────────────────────────────
+    with tab_summary:
+
+        # Top 3 priority actions
+        st.markdown("### 🎯 Top Priority Actions")
+        critical_and_high = [t for t in report.threats
+                             if t.severity in ("CRITICAL", "HIGH")][:3]
+        if critical_and_high:
+            for i, threat in enumerate(critical_and_high, 1):
+                top_mitigation = threat.mitigations[0] if threat.mitigations else "See detailed report"
+                color = SEVERITY_COLOR.get(threat.severity, "#888")
+                st.markdown(
+                    f"**{i}. [{threat.threat_id}]** "
+                    f"<span style='color:{color}'>[{threat.severity}]</span> "
+                    f"{top_mitigation}",
+                    unsafe_allow_html=True
+                )
+        else:
+            st.success("No Critical or High severity threats identified.")
+
+        st.divider()
+
+        # Threat summary table
+        st.markdown("### 🚨 All Threats at a Glance")
+        for threat in report.threats:
+            color = SEVERITY_COLOR.get(threat.severity, "#888")
+            st.markdown(
+                f"<span style='color:{color}; font-weight:bold;'>[{threat.severity}]</span> "
+                f"**{threat.threat_id}: {threat.threat_name}** — "
+                f"{threat.signals_detected}/{threat.signals_total} signals detected",
+                unsafe_allow_html=True
+            )
+
+        st.divider()
+
+        # Not applicable
+        if report.not_applicable:
+            with st.expander(
+                f"✅ Good news — {len(report.not_applicable)} threat(s) don't apply to your system",
+                expanded=False
+            ):
+                st.caption(
+                    "These threats were evaluated but did not fire because your "
+                    "architecture does not contain the signals that would make them relevant."
+                )
+                for t in report.not_applicable:
+                    reason = t.not_applicable_reason if hasattr(t, 'not_applicable_reason') and t.not_applicable_reason else ""
+                    st.markdown(
+                        f"- **{t.threat_id} — {t.threat_name}**"
+                        + (f": {reason}" if reason else "")
+                    )
+
+    # ── DETAILED TAB ──────────────────────────────────────────────────────
+    with tab_detailed:
+
+        st.markdown("### 🚨 Identified Threats")
+
+        for threat in report.threats:
+            color = SEVERITY_COLOR.get(threat.severity, "#888")
+            with st.expander(
+                f"[{threat.severity}]  {threat.threat_id}: {threat.threat_name}",
+                expanded=threat.severity in ("CRITICAL", "HIGH"),
+            ):
+                st.markdown(
+                    f'<span style="background:{color}22; color:{color}; '
+                    f'padding:3px 10px; border-radius:4px; font-weight:bold; font-size:0.85em;">'
+                    f'{threat.severity}</span> &nbsp; '
+                    f'<a href="{threat.owasp_reference}" target="_blank" '
+                    f'style="color:#888; font-size:0.82em;">OWASP Reference ↗</a>',
+                    unsafe_allow_html=True,
+                )
+                st.markdown("")
+
+                # Confidence indicator
+                if hasattr(threat, 'signals_detected') and hasattr(threat, 'signals_total'):
+                    st.caption(
+                        f"Confidence: {threat.signals_detected} of "
+                        f"{threat.signals_total} signals detected"
+                    )
+
+                # Why this fired
+                if threat.evidence:
+                    with st.expander("🔍 Why this threat fired", expanded=False):
+                        for e in threat.evidence:
+                            st.markdown(f"- {e}")
+
+                # Narrative sections
+                if threat.narrative:
+                    sections = _parse_narrative_sections(threat.narrative)
+                    section_map = [
+                        ("Threat Narrative",        "📖 Threat Narrative"),
+                        ("How It Can Be Exploited", "⚔️ How It Can Be Exploited"),
+                        ("Safeguards",              "🛡️ Safeguards"),
+                        ("Dev Team Checklist",      "✅ Dev Team Checklist"),
+                    ]
+                    for key, label in section_map:
+                        content = sections.get(key, "").strip()
+                        if not content:
+                            continue
+                        st.markdown(f"#### {label}")
+                        if key == "Dev Team Checklist":
+                            for line in content.split("\n"):
+                                item = line.strip().lstrip("-*•[ ]").strip()
+                                if item:
+                                    st.checkbox(
+                                        item, value=False,
+                                        key=f"{threat.threat_id}_{item[:40]}"
+                                    )
+                        else:
+                            st.markdown(content)
+                else:
+                    for e in threat.evidence:
+                        st.markdown(f"- {e}")
+                    for m in threat.mitigations:
+                        st.markdown(f"- {m}")
+
+                # Severity override
+                with st.expander("✏️ Override severity", expanded=False):
+                    col_sev, col_reason, col_btn = st.columns([1.2, 2.5, 1])
+                    with col_sev:
+                        override = st.selectbox(
+                            "New severity",
+                            options=["CRITICAL", "HIGH", "MEDIUM", "LOW"],
+                            index=["CRITICAL", "HIGH", "MEDIUM", "LOW"].index(threat.severity),
+                            key=f"override_{threat.threat_id}",
+                            label_visibility="collapsed",
+                        )
+                    with col_reason:
+                        reason = st.text_input(
+                            "Reason (required)",
+                            key=f"override_reason_{threat.threat_id}",
+                            placeholder="Why are you changing this severity? (required)",
+                            label_visibility="collapsed",
+                        )
+                    with col_btn:
+                        update_clicked = st.button(
+                            "Update", key=f"update_btn_{threat.threat_id}",
+                            use_container_width=True,
+                        )
+                    if update_clicked:
+                        if not reason.strip():
+                            st.error("A reason is required before updating severity.")
+                        else:
+                            for t in st.session_state.report.threats:
+                                if t.threat_id == threat.threat_id:
+                                    t.severity = override
+                                    t.severity_override_reason = reason.strip()
+                            threats = st.session_state.report.threats
+                            st.session_state.report.critical_count = sum(1 for t in threats if t.severity == "CRITICAL")
+                            st.session_state.report.high_count = sum(1 for t in threats if t.severity == "HIGH")
+                            st.session_state.report.medium_count = sum(1 for t in threats if t.severity == "MEDIUM")
+                            st.session_state.report.low_count = sum(1 for t in threats if t.severity == "LOW")
+                            st.success(f"Severity updated to {override}")
+                            st.rerun()
+                    if getattr(threat, "severity_override_reason", None):
+                        st.caption(f"📝 Override reason: {threat.severity_override_reason}")
+
+        # Not applicable in detailed tab
+        if report.not_applicable:
+            with st.expander(
+                f"✅ Good news — {len(report.not_applicable)} threat(s) don't apply to your system",
+                expanded=False
+            ):
+                st.caption(
+                    "These threats were evaluated but did not fire because your "
+                    "architecture does not contain the signals that would make them relevant."
+                )
+                for t in report.not_applicable:
+                    reason = t.not_applicable_reason if hasattr(t, 'not_applicable_reason') and t.not_applicable_reason else ""
+                    st.markdown(
+                        f"- **{t.threat_id} — {t.threat_name}**"
+                        + (f": {reason}" if reason else "")
+                    )
+
+        # GRC Checklist — detailed tab only
+        st.divider()
+        st.markdown("### 📋 GRC & Governance Checklist")
+        st.markdown("Actions for your security and compliance team:")
+
+        grc_items = [
+            "Document AI system in the risk register with this threat model as evidence",
+            "Add LLM provider to Third-Party Risk Management register",
+            "Define and approve an AI Acceptable Use Policy",
+            "Establish audit logging requirements for all AI-driven actions",
+            "Schedule threat model review when architecture changes significantly",
+            "Define escalation path for AI-related security incidents",
         ]
-    if s.has_agentic_actions:
-        grc_items += [
-            "Define maximum impact boundaries for all AI-triggered actions",
-            "Test human-in-the-loop controls as part of UAT",
-        ]
-    for item in grc_items:
-        st.checkbox(item, value=False, key=f"grc_{item[:50]}")
+        if s.is_bfsi:
+            grc_items += [
+                "Review against RBI guidelines on AI in financial services",
+                "Verify LLM provider data residency meets RBI outsourcing requirements",
+                "Confirm incident response runbook covers AI-specific failure modes",
+            ]
+        if s.has_agentic_actions:
+            grc_items += [
+                "Define maximum impact boundaries for all AI-triggered actions",
+                "Test human-in-the-loop controls as part of UAT",
+            ]
+        for item in grc_items:
+            st.checkbox(item, value=False, key=f"grc_{item[:50]}")
     st.divider()
     st.warning(
         "⚠️ **Disclaimer:** ThreatCompass is an experimental tool intended to support, not replace, professional threat modeling and security assessment practices. Outputs are generated using large language models and deterministic heuristics, and should be independently reviewed and validated by qualified security or compliance professionals before being used to inform risk decisions, remediation efforts, or audit evidence."
     )
-
-
 # ── Footer ────────────────────────────────────────────────────────────────────
 st.divider()
 st.markdown(
