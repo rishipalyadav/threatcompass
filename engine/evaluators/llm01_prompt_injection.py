@@ -122,3 +122,10 @@ class LLM01_PromptInjection(BaseEvaluator):
             )
 
         return mitigations
+
+    def not_applicable_reason(self, system) -> str:
+        return (
+            "No user input, RAG pipeline, or internal API calls were detected — "
+            "without external input flowing into the LLM context, "
+            "prompt injection does not have an entry point in this system."
+        )

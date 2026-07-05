@@ -137,3 +137,10 @@ class LLM06_SensitiveDisclosure(BaseEvaluator):
         )
 
         return mitigations
+
+    def not_applicable_reason(self, system) -> str:
+        return (
+            "No sensitive data types were detected and conversation history is not stored — "
+            "without sensitive data in the LLM context, "
+            "inadvertent disclosure risk is not applicable."
+        )

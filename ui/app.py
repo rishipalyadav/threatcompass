@@ -54,6 +54,20 @@ st.set_page_config(
     layout="wide",
 )
 
+st.markdown("""
+<style>
+div[data-baseweb="select"],
+div[data-baseweb="select"] input,
+div[data-baseweb="select"] div,
+div[data-baseweb="select"] span {
+    cursor: pointer !important;
+}
+[data-testid="stSelectbox"] * {
+    cursor: pointer !important;
+}
+</style>
+""", unsafe_allow_html=True)
+
 from engine.clarifier import (
     check_ai_components,
     get_clarifying_questions,
@@ -308,7 +322,7 @@ elif st.session_state.step == 2:
     st.markdown("### A few quick questions")
     st.markdown(
         "We need a bit more information for an accurate threat model. "
-        "If you're unsure about something, just say **'not sure'** — "
+        "If you're unsure about something, just say **'not sure'** or leave it blank— "
         "we'll make a reasonable assumption and flag it in the report."
     )
 
@@ -562,6 +576,48 @@ elif st.session_state.step == 3 and st.session_state.report:
                         f"{threat.signals_total} signals detected"
                     )
 
+                    # Severity override
+                    with st.expander("✏️ Override severity", expanded=False):
+                        col_sev, col_reason, col_btn = st.columns([1.2, 2.5, 1])
+                        with col_sev:
+                            override = st.selectbox(
+                                "New severity",
+                                options=["CRITICAL", "HIGH", "MEDIUM", "LOW"],
+                                index=["CRITICAL", "HIGH", "MEDIUM", "LOW"].index(threat.severity),
+                                key=f"override_{threat.threat_id}",
+                                label_visibility="collapsed",
+                            )
+                        with col_reason:
+                            reason = st.text_input(
+                                "Reason (required)",
+                                key=f"override_reason_{threat.threat_id}",
+                                placeholder="Why are you changing this severity? (required)",
+                                label_visibility="collapsed",
+                            )
+                        with col_btn:
+                            update_clicked = st.button(
+                                "Update", key=f"update_btn_{threat.threat_id}",
+                                use_container_width=True,
+                            )
+                        if update_clicked:
+                            if not reason.strip():
+                                st.error("A reason is required before updating severity.")
+                            else:
+                                for t in st.session_state.report.threats:
+                                    if t.threat_id == threat.threat_id:
+                                        t.severity = override
+                                        t.severity_override_reason = reason.strip()
+                                threats = st.session_state.report.threats
+                                st.session_state.report.critical_count = sum(
+                                    1 for t in threats if t.severity == "CRITICAL")
+                                st.session_state.report.high_count = sum(1 for t in threats if t.severity == "HIGH")
+                                st.session_state.report.medium_count = sum(1 for t in threats if t.severity == "MEDIUM")
+                                st.session_state.report.low_count = sum(1 for t in threats if t.severity == "LOW")
+                                st.success(f"Severity updated to {override}")
+                                st.rerun()
+                        if getattr(threat, "severity_override_reason", None):
+                            st.caption(f"📝 Override reason: {threat.severity_override_reason}")
+
                 # Why this fired
                 if threat.evidence:
                     with st.expander("🔍 Why this threat fired", expanded=False):
@@ -598,46 +654,7 @@ elif st.session_state.step == 3 and st.session_state.report:
                     for m in threat.mitigations:
                         st.markdown(f"- {m}")
 
-                # Severity override
-                with st.expander("✏️ Override severity", expanded=False):
-                    col_sev, col_reason, col_btn = st.columns([1.2, 2.5, 1])
-                    with col_sev:
-                        override = st.selectbox(
-                            "New severity",
-                            options=["CRITICAL", "HIGH", "MEDIUM", "LOW"],
-                            index=["CRITICAL", "HIGH", "MEDIUM", "LOW"].index(threat.severity),
-                            key=f"override_{threat.threat_id}",
-                            label_visibility="collapsed",
-                        )
-                    with col_reason:
-                        reason = st.text_input(
-                            "Reason (required)",
-                            key=f"override_reason_{threat.threat_id}",
-                            placeholder="Why are you changing this severity? (required)",
-                            label_visibility="collapsed",
-                        )
-                    with col_btn:
-                        update_clicked = st.button(
-                            "Update", key=f"update_btn_{threat.threat_id}",
-                            use_container_width=True,
-                        )
-                    if update_clicked:
-                        if not reason.strip():
-                            st.error("A reason is required before updating severity.")
-                        else:
-                            for t in st.session_state.report.threats:
-                                if t.threat_id == threat.threat_id:
-                                    t.severity = override
-                                    t.severity_override_reason = reason.strip()
-                            threats = st.session_state.report.threats
-                            st.session_state.report.critical_count = sum(1 for t in threats if t.severity == "CRITICAL")
-                            st.session_state.report.high_count = sum(1 for t in threats if t.severity == "HIGH")
-                            st.session_state.report.medium_count = sum(1 for t in threats if t.severity == "MEDIUM")
-                            st.session_state.report.low_count = sum(1 for t in threats if t.severity == "LOW")
-                            st.success(f"Severity updated to {override}")
-                            st.rerun()
-                    if getattr(threat, "severity_override_reason", None):
-                        st.caption(f"📝 Override reason: {threat.severity_override_reason}")
+
 
         # Not applicable in detailed tab
         if report.not_applicable:
@@ -690,7 +707,7 @@ elif st.session_state.step == 3 and st.session_state.report:
 st.divider()
 st.markdown(
     "<div style='text-align:center; color:#888; font-size:0.82em; padding:8px;'>"
-    "Made by <strong>NotYourCISO</strong> with ❤️ &nbsp;·&nbsp; "
+    "Made by <a href='https://notyourciso.medium.com' target='_blank' style='color:#888; text-decoration:underline;'>NotYourCISO</a> with ❤️ &nbsp;·&nbsp; "
     "ThreatCompass for AI Products &nbsp;·&nbsp; OWASP LLM Top 10 (2025)"
     "</div>",
     unsafe_allow_html=True,

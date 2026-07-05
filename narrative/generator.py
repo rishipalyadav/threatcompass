@@ -108,7 +108,7 @@ def generate_narrative(threat, report) -> str:
     )
     response = client.chat.completions.create(
         model=os.getenv("GROQ_MODEL") or "qwen/qwen3-32b",
-        max_tokens=700,
+        # max_tokens=700,
         temperature=0.3,
         messages=[
             {

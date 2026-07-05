@@ -141,3 +141,10 @@ class LLM08_ExcessiveAgency(BaseEvaluator):
             )
 
         return mitigations
+
+    def not_applicable_reason(self, system) -> str:
+        return (
+            "No agentic capabilities or internal API calls were detected — "
+            "this system appears to be informational only, "
+            "so excessive agency is not a relevant risk."
+        )

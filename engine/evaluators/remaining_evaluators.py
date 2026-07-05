@@ -40,6 +40,13 @@ class LLM02_InsecureOutput(BaseEvaluator):
             )
         return evidence
 
+    def not_applicable_reason(self, system) -> str:
+        return (
+            "No agentic actions or internal API calls were detected — "
+            "LLM output is not consumed by downstream systems in a way "
+            "that creates an insecure output handling risk."
+        )
+
     def get_signal_count(self) -> int:
         return 2  # transactions, freeze, approve, modify, internal apis
 
@@ -126,6 +133,13 @@ class LLM03_TrainingDataPoisoning(BaseEvaluator):
                 "so poisoning incidents can be identified and rolled back.",
             ]
 
+    def not_applicable_reason(self, system) -> str:
+        return (
+            "This system does not use a fine-tuned model or train on user data — "
+            "training data poisoning requires control over the training pipeline, "
+            "which is not present here."
+        )
+
 
 class LLM04_ModelDoS(BaseEvaluator):
     threat_id = "LLM04"
@@ -160,6 +174,13 @@ class LLM04_ModelDoS(BaseEvaluator):
             "Set max_tokens limits on all LLM API calls to bound cost and response time.",
             "Monitor token consumption per session — alert on anomalous usage patterns.",
         ]
+
+    def not_applicable_reason(self, system) -> str:
+        return (
+            "This system does not accept free-form customer input — "
+            "without a public-facing input surface, "
+            "adversarial token exhaustion attacks are not applicable."
+        )
 
 
 class LLM05_SupplyChain(BaseEvaluator):
@@ -243,6 +264,13 @@ class LLM05_SupplyChain(BaseEvaluator):
                 "integrated into your serving infrastructure.",
             ]
 
+    def not_applicable_reason(self, system) -> str:
+        return (
+            "No external LLM provider or third-party AI services were detected — "
+            "supply chain risk applies when components outside your control "
+            "are part of the AI pipeline."
+        )
+
 
 class LLM07_InsecurePlugin(BaseEvaluator):
     threat_id = "LLM07"
@@ -289,6 +317,13 @@ class LLM07_InsecurePlugin(BaseEvaluator):
             "separate service account with read-only access where possible.",
             "Log all plugin/tool invocations with full parameters for audit trail.",
         ]
+
+    def not_applicable_reason(self, system) -> str:
+        return (
+            "No plugins, tools, or internal API calls were detected — "
+            "insecure plugin design requires the LLM to have access "
+            "to external functionality, which is absent here."
+        )
 
 
 class LLM09_Overreliance(BaseEvaluator):
@@ -337,6 +372,13 @@ class LLM09_Overreliance(BaseEvaluator):
             "Define clear escalation criteria — specify which cases must always "
             "go to human review regardless of AI confidence.",
         ]
+
+    def not_applicable_reason(self, system) -> str:
+        return (
+            "No high-stakes approval decisions or agentic actions without "
+            "human oversight were detected — overreliance risk applies when "
+            "AI recommendations directly drive consequential outcomes."
+        )
 
 
 class LLM10_ModelTheft(BaseEvaluator):
@@ -410,3 +452,10 @@ class LLM10_ModelTheft(BaseEvaluator):
                 "Register proprietary model architecture and training methodology "
                 "as trade secrets with appropriate legal protections.",
             ]
+
+    def not_applicable_reason(self, system) -> str:
+        return (
+            "No fine-tuned or proprietary model was detected — "
+            "model theft risk applies when the organisation has invested "
+            "in a custom model worth extracting."
+        )

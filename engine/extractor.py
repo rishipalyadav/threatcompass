@@ -226,7 +226,7 @@ def extract_system(enriched_description: str) -> ExtractedSystem:
     )
     response = client.chat.completions.create(
         model=model_extract,
-        max_tokens=1500,
+        # max_tokens=1500,
         temperature=0,
         messages=[
             {
