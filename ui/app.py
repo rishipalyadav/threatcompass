@@ -21,6 +21,28 @@ import sys, os
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+@st.dialog("🔍 Why this threat fired", width="large")
+def show_threat_evidence(threat):
+
+    st.subheader(f"{threat.threat_id}: {threat.threat_name}")
+
+    st.markdown(
+        """
+ThreatCompass detected this threat because the following characteristics
+were identified in your application:
+"""
+    )
+
+    st.divider()
+
+    for idx, evidence in enumerate(threat.evidence, 1):
+        st.info(f"**Signal {idx}**\n\n{evidence}")
+
+    st.divider()
+
+    st.caption(
+        f"Confidence: {threat.signals_detected}/{threat.signals_total} detection signals matched."
+    )
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 def _parse_narrative_sections(narrative: str) -> dict:
@@ -144,8 +166,8 @@ def set_error(msg: str):
     # Log the actual error to console for debugging
     print(f"[ThreatCompass ERROR] {msg}")
     st.session_state.error = (
-        "The AI model couldn't generate a proper response this time. "
-        "This sometimes happens with GenAI outputs. Please try again."
+        "Either the AI model couldn't generate a proper response this time. "
+        "(This sometimes happens with GenAI outputs.) or we are using free tier API Keys, so it is a possibility that we might have hit rate limits."
     )
 
 
@@ -170,7 +192,7 @@ st.divider()
 if st.session_state.error:
     st.error(
         f"**Something went wrong:** {st.session_state.error}\n\n"
-        "Please try again. If the issue persists, check your GROQ_API_KEY in `.env`."
+        "Please try again."
     )
     if st.button("Clear error and retry"):
         st.session_state.error = None
@@ -559,14 +581,41 @@ elif st.session_state.step == 3 and st.session_state.report:
                 f"[{threat.severity}]  {threat.threat_id}: {threat.threat_name}",
                 expanded=threat.severity in ("CRITICAL", "HIGH"),
             ):
-                st.markdown(
-                    f'<span style="background:{color}22; color:{color}; '
-                    f'padding:3px 10px; border-radius:4px; font-weight:bold; font-size:0.85em;">'
-                    f'{threat.severity}</span> &nbsp; '
-                    f'<a href="{threat.owasp_reference}" target="_blank" '
-                    f'style="color:#888; font-size:0.82em;">OWASP Reference ↗</a>',
-                    unsafe_allow_html=True,
-                )
+                header1, header2, header3 = st.columns([1, 5, 1])
+
+                with header1:
+                    st.markdown(
+                        f"""
+                        <span style="
+                            background:{color}22;
+                            color:{color};
+                            padding:4px 10px;
+                            border-radius:4px;
+                            font-weight:bold;
+                        ">
+                        {threat.severity}
+                        </span>
+                        """,
+                        unsafe_allow_html=True,
+                    )
+
+                with header2:
+                    st.markdown(
+                        f'<a href="{threat.owasp_reference}" target="_blank">'
+                        f'OWASP Reference ↗</a>',
+                        unsafe_allow_html=True,
+                    )
+
+
+                with header3:
+                    if threat.evidence:
+                        if st.button(
+                                "🔍 Why this fired",
+                                key=f"why_{threat.threat_id}",
+                                use_container_width=True,
+                        ):
+                            show_threat_evidence(threat)
+
                 st.markdown("")
 
                 # Confidence indicator
@@ -618,11 +667,11 @@ elif st.session_state.step == 3 and st.session_state.report:
                         if getattr(threat, "severity_override_reason", None):
                             st.caption(f"📝 Override reason: {threat.severity_override_reason}")
 
-                # Why this fired
-                if threat.evidence:
-                    with st.expander("🔍 Why this threat fired", expanded=False):
-                        for e in threat.evidence:
-                            st.markdown(f"- {e}")
+                # # Why this fired
+                # if threat.evidence:
+                #     with st.expander("🔍 Why this threat fired", expanded=False):
+                #         for e in threat.evidence:
+                #             st.markdown(f"- {e}")
 
                 # Narrative sections
                 if threat.narrative:

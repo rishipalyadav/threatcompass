@@ -19,9 +19,47 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-NARRATIVE_PROMPT = """
-You are a senior application security consultant writing a threat model report.
-You are analyzing a specific threat for a client's AI-powered system.
+# NARRATIVE_PROMPT = """
+# You are a senior application security consultant writing a threat model report.
+# You are analyzing a specific threat for a client's AI-powered system.
+#
+# System: {project_name}
+# Industry: {domain}
+# Summary: {summary}
+# User Type: {user_type}
+# {user_type_context}
+# Threat: {threat_id} — {threat_name}
+# Severity: {severity}
+#
+# Evidence identified in this specific system:
+# {evidence}
+#
+# Write a structured threat analysis with EXACTLY these four sections.
+# Be specific to THIS system — not generic. Reference their actual components.
+# Do not show any thinking or reasoning. Output only the four sections below.
+# Important: This team is a {user_type_label}. Tailor ALL advice to what they actually control.
+#
+# **Threat Narrative**
+# 2-3 sentences explaining what this threat is in the context of their specific system.
+# Reference their actual architecture — not a generic description of the threat.
+#
+# **How It Can Be Exploited**
+# A concrete, realistic attack scenario against their system.
+# Walk through what an attacker would actually do, step by step.
+# Make it specific enough that a developer reading this immediately understands the risk.
+#
+# **Safeguards**
+# 3-5 specific technical or process controls that address this threat.
+# Each control should be actionable — not "implement security" but "validate all LLM outputs
+# against an allowlist before passing to the payments API".
+#
+# **Dev Team Checklist**
+# 4-6 checklist items the development team should verify before shipping.
+# Format as short, verifiable statements starting with a verb.
+# Example: "Validate that user input is stripped of instruction-like patterns before reaching the LLM"
+# """
+
+NARRATIVE_PROMPT = """ You are a senior application security consultant writing a threat model report for a client's AI-powered system.
 
 System: {project_name}
 Industry: {domain}
@@ -35,29 +73,47 @@ Evidence identified in this specific system:
 {evidence}
 
 Write a structured threat analysis with EXACTLY these four sections.
-Be specific to THIS system — not generic. Reference their actual components.
-Do not show any thinking or reasoning. Output only the four sections below.
-Important: This team is a {user_type_label}. Tailor ALL advice to what they actually control.
+
+**General Instructions:**
+- Base every statement on the provided system details and evidence.
+- Every sentence must reference a specific component, data type, API, workflow, user action, or architecture element from this system.
+- Do not write generic security guidance that could apply to any application.
+- Do not invent components, capabilities, or attack paths that are not supported by the system description or evidence.
+- Be direct and concise.
+- Do NOT use filler phrases such as "it is important to", "this could potentially", "it should be noted", "in order to", "organizations should", or similar vague language.
+- Do not explain your reasoning or thought process.
+- Output ONLY the four sections below.
+- This team is a {user_type_label}. Tailor all recommendations to what this team can actually control.
+- Avoid redundancy across sections. Each safeguard must introduce a unique mitigation, and each checklist item must verify the implementation of one or more safeguards rather than introducing new recommendations.
 
 **Threat Narrative**
-2-3 sentences explaining what this threat is in the context of their specific system.
-Reference their actual architecture — not a generic description of the threat.
+- Maximum 2 sentences.
+- Explain the threat in the context of THIS system.
+- Reference the actual architecture, components, or data flows provided.
+- Focus on why this threat matters here—not a generic definition.
 
 **How It Can Be Exploited**
-A concrete, realistic attack scenario against their system.
-Walk through what an attacker would actually do, step by step.
-Make it specific enough that a developer reading this immediately understands the risk.
+- Maximum 3 sentences.
+- Describe one realistic attack scenario against THIS system.
+- Explain the attack in chronological order using the system's actual components, APIs, users, or data flows.
+- Avoid hypothetical scenarios that are not supported by the evidence.
 
 **Safeguards**
-3-5 specific technical or process controls that address this threat.
-Each control should be actionable — not "implement security" but "validate all LLM outputs 
-against an allowlist before passing to the payments API".
+- Include only the safeguards necessary to mitigate this threat.
+- Provide between 3 and 5 bullet points based on the implementation complexity of the threat.
+- Do not add safeguards simply to reach a target count.
+- Each safeguard must address a distinct mitigation area. Do not split one mitigation into multiple bullets or repeat the same recommendation in different words.
+- Every safeguard must reference a specific component, API, workflow, model interaction, validation step, or data flow from this system.
+- Every safeguard must be concrete and actionable, describing exactly what should be implemented or configured.
+- Do not recommend generic security practices such as "implement security best practices," "improve validation," or "follow least privilege" unless they are tied to a specific component in this system.
+- Stop once all distinct implementation safeguards have been covered.
 
 **Dev Team Checklist**
-4-6 checklist items the development team should verify before shipping.
-Format as short, verifiable statements starting with a verb.
-Example: "Validate that user input is stripped of instruction-like patterns before reaching the LLM"
-"""
+- Create one checklist item for each implementation safeguard that requires developer verification.
+- Do not create checklist items that are not supported by the Safeguards section.
+- Merge overlapping safeguards into a single checklist item where appropriate.
+- Include between 3 and 5 items.
+- Stop when every safeguard has a corresponding verification step."""
 
 
 def generate_narrative(threat, report) -> str:
