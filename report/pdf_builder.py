@@ -123,7 +123,7 @@ def generate_pdf(report) -> bytes:
         ["Industry", s.domain.upper()],
         ["Overall Risk", report.risk_rating],
         ["Generated", datetime.now().strftime("%d %b %Y, %H:%M")],
-        ["Framework", "OWASP LLM Top 10 (2025)"],
+        ["Frameworks", "OWASP LLM Top 10 (2025) + PHANTOM-B (Shostack, 2026)"],
     ]
     meta_table = Table(meta, colWidths=[4*cm, 13*cm])
     meta_table.setStyle(TableStyle([
@@ -235,9 +235,12 @@ def generate_pdf(report) -> bytes:
         block = []
 
         # Threat header row
+        framework = getattr(threat, 'framework', 'OWASP')
+        fw_label = "PHANTOM-B" if framework == "PHANTOM-B" else "OWASP"
         header_data = [[
             Paragraph(
-                f"<b>{threat.threat_id}: {threat.threat_name}</b>",
+                f"<b>{threat.threat_id}: {threat.threat_name}</b>  "
+                f"<font size='8'>[{fw_label}]</font>",
                 ParagraphStyle("th", fontSize=11, fontName="Helvetica-Bold",
                                textColor=colors.white)
             ),
@@ -263,10 +266,12 @@ def generate_pdf(report) -> bytes:
             sections = _parse_narrative(threat.narrative)
 
             section_map = [
-                ("Threat Narrative",         "📖 Threat Narrative"),
-                ("How It Can Be Exploited",  "⚔ How It Can Be Exploited"),
-                ("Safeguards",               "🛡 Safeguards"),
-                ("Dev Team Checklist",       "✅ Dev Team Checklist"),
+                ("Threat Narrative", "📖 Threat Narrative"),
+                ("How It Can Be Exploited", "⚔ How It Can Be Exploited"),
+                ("How It Can Manifest", "⚠ How It Can Manifest"),
+                ("Safeguards", "🛡 Safeguards"),
+                ("Dev Team Checklist", "✅ Dev Team Checklist"),
+                ("Team Checklist", "✅ Team Checklist"),
             ]
 
             for key, label in section_map:
@@ -354,8 +359,10 @@ def _parse_narrative(narrative: str) -> dict:
     sections = {
         "Threat Narrative": "",
         "How It Can Be Exploited": "",
+        "How It Can Manifest": "",    # PHANTOM-B variant
         "Safeguards": "",
         "Dev Team Checklist": "",
+        "Team Checklist": "",         # PHANTOM-B variant
     }
     current = None
     buffer = []
@@ -408,7 +415,7 @@ def generate_summary_pdf(report) -> bytes:
         ["Overall Risk", report.risk_rating],
         ["User Type",    s.user_type.replace("_", " ").title()],
         ["Generated",    datetime.now().strftime("%d %b %Y, %H:%M")],
-        ["Framework",    "OWASP LLM Top 10 (2025)"],
+        ["Frameworks", "OWASP LLM Top 10 (2025) + PHANTOM-B (Shostack, 2026)"],
     ]
     meta_table = Table(meta, colWidths=[4*cm, 13*cm])
     meta_table.setStyle(TableStyle([

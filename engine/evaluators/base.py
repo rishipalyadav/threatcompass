@@ -39,6 +39,7 @@ class EvaluationResult:
     signals_total: int = 0  #signals total
     severity_override_reason: Optional[str] = None # update severity
     not_applicable_reason: Optional[str] = None
+    framework: str = "OWASP"  # "OWASP" | "PHANTOM-B"
 
     @property
     def severity_score(self) -> int:
@@ -52,6 +53,7 @@ class BaseEvaluator(ABC):
     """
     threat_id: str = ""
     threat_name: str = ""
+    framework: str = "OWASP"
     owasp_reference: str = "https://owasp.org/www-project-top-10-for-large-language-model-applications/"
 
     @abstractmethod
@@ -111,4 +113,5 @@ class BaseEvaluator(ABC):
             signals_detected=len(evidence),
             signals_total=self.get_signal_count(),
             not_applicable_reason=None if fired else self.not_applicable_reason(system),
+            framework=getattr(self, 'framework', 'OWASP'),
         )

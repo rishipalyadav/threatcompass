@@ -116,6 +116,59 @@ Write a structured threat analysis with EXACTLY these four sections.
 - Stop when every safeguard has a corresponding verification step."""
 
 
+PHANTOM_B_NARRATIVE_PROMPT = """You are a senior AI security and governance consultant writing a threat model report for a client's AI-powered system.
+
+System: {project_name}
+Industry: {domain}
+Summary: {summary}
+User Type: {user_type}
+{user_type_context}
+Threat: {threat_id} — {threat_name} (PHANTOM-B Framework)
+Severity: {severity}
+
+Evidence identified in this specific system:
+{evidence}
+
+PHANTOM-B threats are design-level and cognitive risks — not technical vulnerabilities.
+They arise from how the system was designed, what assumptions were made about the LLM,
+and how the LLM's inherent limitations interact with the system's purpose.
+They cannot be fixed with a firewall rule or input validation alone.
+They require design changes, governance controls, and human oversight.
+
+Write a structured analysis with EXACTLY these four sections.
+
+**General Instructions:**
+- Frame every finding as a design or governance risk, not a technical exploit.
+- Reference the specific system components, decisions, and data flows from the evidence.
+- Do not use generic security language. Be specific to this system.
+- Do NOT use filler phrases such as "it is important to", "this could potentially", "it should be noted".
+- Do not explain your reasoning. Output ONLY the four sections below.
+- This team is a {user_type_label}. Tailor all recommendations to what they can actually control.
+
+**Threat Narrative**
+- Maximum 2 sentences.
+- Explain the design or cognitive risk in the context of THIS system.
+- Reference why this system's specific purpose, data, or decisions make this risk real.
+
+**How It Can Manifest**
+- Maximum 3 sentences.
+- Describe a realistic scenario where this design risk causes harm in THIS system.
+- Use the system's actual users, decisions, data types, or workflows.
+- Do not frame this as an external attack — frame it as a systemic failure.
+
+**Safeguards**
+- 3 to 5 bullet points addressing design, governance, or oversight controls.
+- Each safeguard must be a design change, process control, or governance action — not a code fix.
+- Reference specific components, decisions, or workflows from this system.
+- Be concrete and actionable.
+- Do not repeat the same recommendation in different words.
+
+**Team Checklist**
+- One item per safeguard requiring verification.
+- Frame as governance or design verification, not code review.
+- 3 to 5 items.
+- Stop when every safeguard has a corresponding check."""
+
 def generate_narrative(threat, report) -> str:
     """
     Generates a 4-section narrative for a single fired threat.
@@ -145,18 +198,25 @@ def generate_narrative(threat, report) -> str:
             "Cover both API-level guardrails and fine-tuning pipeline security."
         )
 
-    prompt = NARRATIVE_PROMPT.format(
-        project_name=report.system.project_name,
-        domain=report.system.domain,
-        summary=report.system.summary,
-        threat_id=threat.threat_id,
-        threat_name=threat.threat_name,
-        severity=threat.severity,
-        evidence=evidence_text,
-        user_type=user_type,
-        user_type_label=user_type_label,
-        user_type_context=user_type_context,
-    )
+        # Route to PHANTOM-B prompt for design/cognitive risks
+    template = (
+        PHANTOM_B_NARRATIVE_PROMPT
+        if getattr(threat, 'framework', 'OWASP') == 'PHANTOM-B'
+        else NARRATIVE_PROMPT
+        )
+
+    prompt = template.format(
+            project_name=report.system.project_name,
+            domain=report.system.domain,
+            summary=report.system.summary,
+            threat_id=threat.threat_id,
+            threat_name=threat.threat_name,
+            severity=threat.severity,
+            evidence=evidence_text,
+            user_type=user_type,
+            user_type_label=user_type_label,
+            user_type_context=user_type_context,
+        )
 
     client = OpenAI(
         api_key=os.getenv("GROQ_API_KEY"),

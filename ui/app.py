@@ -50,8 +50,10 @@ def _parse_narrative_sections(narrative: str) -> dict:
     sections = {
         "Threat Narrative": "",
         "How It Can Be Exploited": "",
+        "How It Can Manifest": "",   # PHANTOM-B variant
         "Safeguards": "",
         "Dev Team Checklist": "",
+        "Team Checklist": "",        # PHANTOM-B variant
     }
     current = None
     buffer = []
@@ -455,12 +457,17 @@ elif st.session_state.step == 3 and st.session_state.report:
     """, unsafe_allow_html=True)
 
     # ── Metrics — always visible ──────────────────────────────────────────
-    m1, m2, m3, m4, m5 = st.columns(5)
-    m1.metric("Threats Found", report.total_threats)
+    owasp_threats = [t for t in report.threats if getattr(t, 'framework', 'OWASP') == 'OWASP']
+    phantom_threats = [t for t in report.threats if getattr(t, 'framework', 'OWASP') == 'PHANTOM-B']
+
+    m1, m2, m3, m4, m5, m6, m7 = st.columns(7)
+    m1.metric("Total Threats", report.total_threats)
     m2.metric("🔴 Critical", report.critical_count)
     m3.metric("🟠 High", report.high_count)
     m4.metric("🟡 Medium", report.medium_count)
     m5.metric("🟢 Low", report.low_count)
+    m6.metric("🔵 OWASP", len(owasp_threats))
+    m7.metric("🟣 PHANTOM-B", len(phantom_threats))
 
     # ── User type callout — always visible ────────────────────────────────
     operator_threats = ["LLM03", "LLM04", "LLM05", "LLM10"]
@@ -521,6 +528,89 @@ elif st.session_state.step == 3 and st.session_state.report:
     # ── SUMMARY TAB ───────────────────────────────────────────────────────
     with tab_summary:
 
+        # ── Framework overview ────────────────────────────────────────────
+        st.markdown("### 🗺️ Framework Coverage")
+
+        col_owasp, col_phantom = st.columns(2)
+        with col_owasp:
+            st.markdown(
+                f"<div style='background:#1f77b411; border:1px solid #1f77b4; "
+                f"border-radius:8px; padding:12px;'>"
+                f"<h4 style='color:#1f77b4; margin:0 0 8px 0;'>🔵 OWASP LLM Top 10</h4>"
+                f"<p style='color:#ccc; margin:0; font-size:0.9em;'>"
+                f"{len(owasp_threats)} threats identified<br>"
+                f"Technical vulnerabilities and control gaps<br>"
+                f"Developer-focused remediation</p></div>",
+                unsafe_allow_html=True
+            )
+        with col_phantom:
+            st.markdown(
+                f"<div style='background:#7b2ff711; border:1px solid #7b2ff7; "
+                f"border-radius:8px; padding:12px;'>"
+                f"<h4 style='color:#7b2ff7; margin:0 0 8px 0;'>🟣 PHANTOM-B</h4>"
+                f"<p style='color:#ccc; margin:0; font-size:0.9em;'>"
+                f"{len(phantom_threats)} additional risks identified<br>"
+                f"Cognitive and systemic LLM risks<br>"
+                f"Design and governance focused</p></div>",
+                unsafe_allow_html=True
+            )
+
+        st.markdown("")
+
+        # Overlap map
+        with st.expander("📋 Framework Overlap Map", expanded=False):
+            overlap_data = {
+                "Prompt Injection": ("PB-H covers", "LLM01", "✅ Both"),
+                "Hallucination": ("PB-H", "—", "🟣 PHANTOM-B only"),
+                "Anthropomorphization": ("PB-A", "—", "🟣 PHANTOM-B only"),
+                "Non-explainability": ("PB-N", "LLM09", "⚠️ Partial overlap"),
+                "Training Issues": ("PB-T", "LLM03", "✅ Both"),
+                "Over-reliance": ("PB-O", "LLM09", "✅ Both"),
+                "Missing Sec. Engineering": ("PB-M", "—", "🟣 PHANTOM-B only"),
+                "Biases": ("PB-B", "—", "🟣 PHANTOM-B only"),
+                "Insecure Output": ("—", "LLM02", "🔵 OWASP only"),
+                "Model DoS": ("—", "LLM04", "🔵 OWASP only"),
+                "Supply Chain": ("—", "LLM05", "🔵 OWASP only"),
+                "Sensitive Disclosure": ("—", "LLM06", "🔵 OWASP only"),
+                "Insecure Plugin": ("—", "LLM07", "🔵 OWASP only"),
+                "Excessive Agency": ("—", "LLM08", "🔵 OWASP only"),
+                "Model Theft": ("—", "LLM10", "🔵 OWASP only"),
+            }
+
+            st.markdown("| Threat Area | PHANTOM-B | OWASP | Coverage |")
+            st.markdown("|---|---|---|---|")
+            for threat_area, (pb, owasp, coverage) in overlap_data.items():
+                st.markdown(f"| {threat_area} | {pb} | {owasp} | {coverage} |")
+
+        st.divider()
+
+        # ── Combined narrative ────────────────────────────────────────────
+        st.markdown("### 📝 Combined Risk Summary")
+
+        owasp_summary = ", ".join(
+            [f"{t.threat_id} ({t.severity})" for t in owasp_threats[:3]]
+        ) or "None identified"
+        phantom_summary = ", ".join(
+            [f"{t.threat_name} ({t.severity})" for t in phantom_threats]
+        ) or "None identified"
+
+        st.markdown(
+            f"<div style='background:#1a1a2e; border:1px solid #444; "
+            f"border-radius:8px; padding:16px; margin-bottom:16px;'>"
+            f"<p style='color:#ddd; margin:0 0 8px 0;'>"
+            f"<span style='color:#1f77b4; font-weight:bold;'>🔵 OWASP LLM Top 10</span> "
+            f"identified <strong>{len(owasp_threats)} technical threat(s)</strong> "
+            f"in your system — top findings: {owasp_summary}.</p>"
+            f"<p style='color:#ddd; margin:0;'>"
+            f"<span style='color:#7b2ff7; font-weight:bold;'>🟣 PHANTOM-B</span> "
+            f"identified <strong>{len(phantom_threats)} additional systemic risk(s)</strong> "
+            f"that OWASP does not cover"
+            f"{': ' + phantom_summary if phantom_threats else ' in your system'}. "
+            f"{'These require design-level changes, not just technical controls.' if phantom_threats else ''}"
+            f"</p></div>",
+            unsafe_allow_html=True
+        )
+
         # Top 3 priority actions
         st.markdown("### 🎯 Top Priority Actions")
         critical_and_high = [t for t in report.threats
@@ -544,9 +634,17 @@ elif st.session_state.step == 3 and st.session_state.report:
         st.markdown("### 🚨 All Threats at a Glance")
         for threat in report.threats:
             color = SEVERITY_COLOR.get(threat.severity, "#888")
+            framework = getattr(threat, 'framework', 'OWASP')
+            fw_badge = (
+                "<span style='background:#7b2ff722; color:#7b2ff7; "
+                "padding:1px 6px; border-radius:3px; font-size:0.78em;'>PHANTOM-B</span>"
+                if framework == "PHANTOM-B" else
+                "<span style='background:#1f77b422; color:#1f77b4; "
+                "padding:1px 6px; border-radius:3px; font-size:0.78em;'>OWASP</span>"
+            )
             st.markdown(
                 f"<span style='color:{color}; font-weight:bold;'>[{threat.severity}]</span> "
-                f"**{threat.threat_id}: {threat.threat_name}** — "
+                f"**{threat.threat_id}: {threat.threat_name}** {fw_badge} — "
                 f"{threat.signals_detected}/{threat.signals_total} signals detected",
                 unsafe_allow_html=True
             )
@@ -600,9 +698,16 @@ elif st.session_state.step == 3 and st.session_state.report:
                     )
 
                 with header2:
+                    framework = getattr(threat, 'framework', 'OWASP')
+                    framework_color = "#7b2ff7" if framework == "PHANTOM-B" else "#1f77b4"
+                    framework_label = "🟣 PHANTOM-B" if framework == "PHANTOM-B" else "🔵 OWASP LLM Top 10"
+                    ref_label = "PHANTOM-B Reference ↗" if framework == "PHANTOM-B" else "OWASP Reference ↗"
                     st.markdown(
-                        f'<a href="{threat.owasp_reference}" target="_blank">'
-                        f'OWASP Reference ↗</a>',
+                        f'<span style="background:{framework_color}22; color:{framework_color}; '
+                        f'padding:3px 10px; border-radius:4px; font-size:0.82em; margin-right:8px;">'
+                        f'{framework_label}</span>'
+                        f'<a href="{threat.owasp_reference}" target="_blank" '
+                        f'style="color:#888; font-size:0.82em;">{ref_label}</a>',
                         unsafe_allow_html=True,
                     )
 
@@ -676,11 +781,14 @@ elif st.session_state.step == 3 and st.session_state.report:
                 # Narrative sections
                 if threat.narrative:
                     sections = _parse_narrative_sections(threat.narrative)
+                    framework = getattr(threat, 'framework', 'OWASP')
                     section_map = [
-                        ("Threat Narrative",        "📖 Threat Narrative"),
+                        ("Threat Narrative", "📖 Threat Narrative"),
                         ("How It Can Be Exploited", "⚔️ How It Can Be Exploited"),
-                        ("Safeguards",              "🛡️ Safeguards"),
-                        ("Dev Team Checklist",      "✅ Dev Team Checklist"),
+                        ("How It Can Manifest", "⚠️ How It Can Manifest"),
+                        ("Safeguards", "🛡️ Safeguards"),
+                        ("Dev Team Checklist", "✅ Dev Team Checklist"),
+                        ("Team Checklist", "✅ Team Checklist"),
                     ]
                     for key, label in section_map:
                         content = sections.get(key, "").strip()

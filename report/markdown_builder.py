@@ -21,7 +21,7 @@ def generate_markdown(report) -> str:
     lines.append(f"**Overall Risk:** {report.risk_rating}  ")
     lines.append(f"**User Type:** {s.user_type.replace('_', ' ').title()}  ")
     lines.append(f"**Generated:** {datetime.now().strftime('%d %b %Y, %H:%M')}  ")
-    lines.append(f"**Framework:** OWASP LLM Top 10 (2025)")
+    lines.append(f"**Frameworks:** OWASP LLM Top 10 (2025) + PHANTOM-B (Shostack, 2026)")
     lines.append("")
     lines.append(f"> {s.summary}")
     lines.append("")
@@ -71,11 +71,15 @@ def generate_markdown(report) -> str:
     lines.append("")
     for threat in report.threats:
         signals = f"{getattr(threat, 'signals_detected', '?')}/{getattr(threat, 'signals_total', '?')}"
+        framework = getattr(threat, 'framework', 'OWASP')
+        ref_label = "PHANTOM-B Reference" if framework == "PHANTOM-B" else "OWASP Reference"
+        fw_label = f"🟣 PHANTOM-B" if framework == "PHANTOM-B" else "🔵 OWASP LLM Top 10"
         lines.append(f"### {threat.threat_id}: {threat.threat_name} — `{threat.severity}`")
         lines.append("")
         lines.append(
+            f"*Framework: {fw_label}* · "
             f"*Confidence: {signals} signals detected* · "
-            f"[OWASP Reference]({threat.owasp_reference})"
+            f"[{ref_label}]({threat.owasp_reference})"
         )
         lines.append("")
         if threat.narrative:
@@ -164,7 +168,7 @@ def generate_summary_markdown(report) -> str:
     lines.append(f"**Overall Risk:** {report.risk_rating}  ")
     lines.append(f"**User Type:** {s.user_type.replace('_', ' ').title()}  ")
     lines.append(f"**Generated:** {datetime.now().strftime('%d %b %Y, %H:%M')}  ")
-    lines.append(f"**Framework:** OWASP LLM Top 10 (2025)")
+    lines.append(f"**Frameworks:** OWASP LLM Top 10 (2025) + PHANTOM-B (Shostack, 2026)")
     lines.append("")
     lines.append(f"> {s.summary}")
     lines.append("")
@@ -225,13 +229,15 @@ def generate_summary_markdown(report) -> str:
     # All threats — table
     lines.append("## 🚨 All Threats at a Glance")
     lines.append("")
-    lines.append("| ID | Threat | Severity | Confidence |")
-    lines.append("|---|---|---|---|")
+    lines.append("| ID | Threat | Framework | Severity | Confidence |")
+    lines.append("|---|---|---|---|---|")
     for threat in report.threats:
         signals = f"{getattr(threat, 'signals_detected', '?')}/{getattr(threat, 'signals_total', '?')}"
+        framework = getattr(threat, 'framework', 'OWASP')
+        fw_label = "🟣 PHANTOM-B" if framework == "PHANTOM-B" else "🔵 OWASP"
         lines.append(
             f"| {threat.threat_id} | {threat.threat_name} | "
-            f"**{threat.severity}** | {signals} signals |"
+            f"{fw_label} | **{threat.severity}** | {signals} signals |"
         )
     lines.append("")
 
